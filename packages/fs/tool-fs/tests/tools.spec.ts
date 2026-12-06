@@ -228,7 +228,7 @@ describe('registration', () => {
     const prompt = renderPrompt(await ctx.systemPrompt.assemble())
     expect(prompt).toContain('Use the read tool')
     expect(prompt).toContain('before overwriting it with write')
-    expect(prompt).toContain('before editing it')
+    expect(prompt).toContain('a prior read is not required')
   })
 
   it('stays pending until ctx.fs exists (inject)', async () => {
@@ -1185,7 +1185,7 @@ async function guidanceScope(ctx: Context) {
 const originalGuidance = {
   read: 'Use the read tool — not shell commands like cat, sed, head, or tail — to inspect text files. Use offset and limit to read a line range or continue a large file.',
   write: 'Read an existing file before overwriting it with write and prefer edit for targeted changes.',
-  edit: 'Read a file before editing it unless you just created or edited it in this session.',
+  edit: 'old_string must match the current file contents; a prior read is not required.',
 }
 
 describe('filesystem guidance registered with its tools', () => {

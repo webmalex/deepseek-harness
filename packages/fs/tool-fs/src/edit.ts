@@ -79,7 +79,7 @@ export function applyEditTool(ctx: Context, sandbox: FsSandboxController, select
     name: 'edit',
     guidance: {
       order: 'TOOL_EDIT',
-      text: 'Read a file before editing it unless you just created or edited it in this session.',
+      text: 'old_string must match the current file contents; a prior read is not required.',
       retirement: 'The edit tool is no longer available. Its guidance no longer applies.',
     },
     description: 'Edit an existing UTF-8 text file by replacing literal text.',
