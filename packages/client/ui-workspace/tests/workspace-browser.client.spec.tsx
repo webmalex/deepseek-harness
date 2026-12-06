@@ -724,6 +724,22 @@ describe('WorkspaceBrowser', () => {
     expect(screen.getByText('child-session')).toBeTruthy()
   })
 
+  it('flips between the workspace tree and a single list with one header button', () => {
+    // kb-dsh:sessions-grouping-toggle — the button's accessible name is the view
+    // the click switches TO, so the same control reads differently per state.
+    const workspaces = hook(workspaceState([
+      { ...workspace('root', [], 'Projects'), path: '/projects' },
+      workspace('child', ['child-session'], 'Child'),
+    ]))
+    const sessions = hook(sessionState([summary('child-session', 1)]))
+    const b = mount({ useWorkspaces: workspaces, useSessions: sessions })
+    expect(b.store.getSnapshot().groupBy).toBe('workspace')
+    fireEvent.click(screen.getByRole('button', { name: '单列表' }))
+    expect(b.store.getSnapshot().groupBy).toBe('flat')
+    fireEvent.click(screen.getByRole('button', { name: '按工作区' }))
+    expect(b.store.getSnapshot().groupBy).toBe('workspace')
+  })
+
   it('persists flat-list drag order locally and applies Last updated within that account', async () => {
     const sessions = sessionState([summary('one', 3), summary('two', 2), summary('three', 1)])
     const workspaces = workspaceState([
