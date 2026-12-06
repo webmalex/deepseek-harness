@@ -1054,6 +1054,9 @@ describe('mapStopReason / mapUsage', () => {
     it.each([
       ['a refused connection', 'Connection error.: connect ECONNREFUSED 127.0.0.1:9', 'TRANSPORT'],
       ['an expired deadline', 'Request timed out.', 'TIMEOUT'],
+      // A bodyless HTTP 408: the Anthropic SDK renders it without the word
+      // "timeout", so it must be classified by the status it names.
+      ['a bodyless 408', '408 status code (no body)', 'TIMEOUT'],
     ] as const)('reads %s after an earlier error response as the later failure', (_label, errorMessage, code) => {
       // The Anthropic thread fallback resends after a 400; the resend then fails without a response.
       expect(failure(errorMessage, { status: 400, headers: { 'request-id': 'req_first', 'retry-after': '7' } }))
