@@ -46,6 +46,13 @@ export interface Config {
    * nonzero tolerance always contains a readiness poll.
    */
   promptTailGraceMs?: number
+  /**
+   * kb/dsh: do not settle `inferred_idle` while a foreground process group other than the
+   * shell's owns the terminal. Silence alone is then evidence of a live quiet command
+   * (`sleep 60`), not of completion; the send keeps polling until the shell regains the
+   * foreground (`stdin_read`) or `timeoutMs` elapses. Off by default (upstream semantics).
+   */
+  idleRequiresShellForeground?: boolean
   /** Absolute bound for one send and the complete pwsh startup sequence. */
   timeoutMs?: number
   /** Grace before teardown escalates to `SIGKILL`. */
@@ -105,6 +112,7 @@ export const Config: z<Config> = z.object({
   idleSilenceMs: z.number().default(3_000),
   handoffGraceMs: z.number().default(500),
   promptTailGraceMs: z.number().default(0),
+  idleRequiresShellForeground: z.boolean().default(false),
   timeoutMs: z.number().default(30_000),
   disposeGraceMs: z.number().default(3_000),
 })

@@ -598,7 +598,15 @@ export class LocalPtySession implements TerminalBackendSession {
       const tailPending = this.promptSeen && !this.promptTextSeen && CONTROLLED_PROMPT.startsWith(this.promptTail)
       const tailGrace = tailPending ? this.config.promptTailGraceMs : 0
       if (startupHasOutput && idleFor >= this.config.idleSilenceMs + handoffGrace + tailGrace) {
-        this.settleActive('inferred_idle')
+        // kb/dsh (idleRequiresShellForeground): a foreground group other than the shell's
+        // is positive proof a command still runs; silence says nothing about completion.
+        // Keep polling instead of settling — the shell's return to the foreground settles
+        // `stdin_read` above, and the absolute `timeoutMs` bounds the wait.
+        const foreignForeground = foreground !== undefined && this.shellPgid !== undefined
+          && foreground.processGroupId !== this.shellPgid
+        if (!(this.config.idleRequiresShellForeground && foreignForeground)) {
+          this.settleActive('inferred_idle')
+        }
       }
     } catch (error: unknown) {
       if (this.protocolWorkPending()) await this.drainTerminalProtocol()

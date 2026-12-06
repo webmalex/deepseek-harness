@@ -142,7 +142,7 @@ function config(overrides: Partial<ResolvedConfig> = {}): ResolvedConfig {
     backendType: 'shell', shellDialect: 'bash', shellPath: '/bin/bash', shellArgs: [], rows: 24, cols: 80,
     scrollbackLines: 10, scrollbackMaxBytes: 128, maxReadBytes: 64,
     pollIntervalMs: 10, exactProbeAfterMs: 20, idleSilenceMs: 50, handoffGraceMs: 10, promptTailGraceMs: 0, timeoutMs: 100,
-    disposeGraceMs: 20,
+    idleRequiresShellForeground: false, disposeGraceMs: 20,
     ...overrides,
   }
 }
@@ -582,7 +582,7 @@ describe('LocalPtySession readiness and output', () => {
     vi.useFakeTimers()
     const terminal = new FakeTerminal()
     const session = new LocalPtySession(terminal, config({
-      idleSilenceMs: 50, handoffGraceMs: 10, promptTailGraceMs: 200, timeoutMs: 1_000,
+      idleSilenceMs: 50, handoffGraceMs: 10, promptTailGraceMs: 200, idleRequiresShellForeground: false, timeoutMs: 1_000,
     }))
     try {
       await initialize(session, terminal)
@@ -606,7 +606,7 @@ describe('LocalPtySession readiness and output', () => {
     vi.useFakeTimers()
     const terminal = new FakeTerminal()
     const session = new LocalPtySession(terminal, config({
-      idleSilenceMs: 50, handoffGraceMs: 10, promptTailGraceMs: 200, timeoutMs: 1_000,
+      idleSilenceMs: 50, handoffGraceMs: 10, promptTailGraceMs: 200, idleRequiresShellForeground: false, timeoutMs: 1_000,
     }))
     try {
       await initialize(session, terminal)
