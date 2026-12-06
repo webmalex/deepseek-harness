@@ -51,6 +51,9 @@
     "src"
   ],
   "license": "MIT",
+  "dependencies": {
+    "zod": "4.6.6"
+  },
   "peerDependencies": {
     "@deepseek-ai/dsh-agent": "workspace:*",
     "@deepseek-ai/dsh-typert-protocol": "workspace:*",

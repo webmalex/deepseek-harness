@@ -9184,6 +9184,10 @@ importers:
         version: link:../../session/working-directory
 
   packages/context/file-reference:
+    dependencies:
+      zod:
+        specifier: 4.6.6
+        version: 4.6.6
     devDependencies:
       '@deepseek-ai/cordis':
         specifier: workspace:~
