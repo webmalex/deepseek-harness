@@ -42,6 +42,12 @@
       "path": "../../core/system-prompt"
     },
     {
+      "path": "../../fs/fs"
+    },
+    {
+      "path": "../../session/working-directory"
+    },
+    {
       "path": "../subagent"
     }
   ]

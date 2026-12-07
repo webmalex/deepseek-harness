@@ -6,12 +6,15 @@
  * @module @deepseek-ai/dsh-tool-subagent
  */
 
+import { isAbsolute } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type {} from '@deepseek-ai/dsh-agent-preset-registry'
-import { defineTool, ToolContextUnavailableError } from '@deepseek-ai/dsh-tools'
+import { FsError, type FsTarget } from '@deepseek-ai/dsh-fs'
+import type {} from '@deepseek-ai/dsh-working-directory'
+import { defineTool, ToolArgsError, ToolContextUnavailableError } from '@deepseek-ai/dsh-tools'
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
-import type { AgentOptions } from '@deepseek-ai/dsh-agent'
+import type { Agent, AgentOptions } from '@deepseek-ai/dsh-agent'
 import type { ReasoningEffortId } from '@deepseek-ai/dsh-llm/types'
 import type { ContentBlock } from '@deepseek-ai/dsh-llm'
 import {
@@ -67,6 +70,20 @@ export interface Config extends PresetSelectionConfig {
    */
   modelDiscovery?: boolean
   /**
+   * Expose the optional child `cwd` parameter: the child's initial working
+   * directory, absolute or relative to the calling agent's current directory.
+   * Off (default), every child starts in the caller's directory. The child's
+   * workspace-write boundary, instruction chain, and skill discovery follow
+   * the requested directory.
+   */
+  childCwd?: boolean
+  /**
+   * Directories a requested child `cwd` must lie in: absolute paths or `~`/`~/…`.
+   * An empty list allows any directory the delegation seam accepts. Requires
+   * `childCwd`.
+   */
+  childCwdRoots?: string[]
+  /**
    * Agent options applied to every child; omitted fields use child-loop defaults.
    */
   agentOptions?: AgentOptions
@@ -88,6 +105,8 @@ export const Config: z<Config> = z.object({
   toolName: z.string().default('subagent'),
   modelSelection: z.boolean().default(false),
   modelDiscovery: z.boolean().default(false),
+  childCwd: z.boolean().default(false),
+  childCwdRoots: z.array(z.string()).default([]),
   // Prevent Schemastery from materializing omitted agentOptions as `{}`.
   agentOptions: z.object({
     provider: z.string(),
@@ -144,6 +163,15 @@ function providerWording(inheritsConversation: boolean): { description: string; 
 }
 
 /**
+ * Whether a configured root uses the home prefix the filesystem service expands.
+ * @param path - configured root spelling.
+ * @returns true for `~` alone, `~/…`, or `~\…` on Windows.
+ */
+function isHomePrefixed(path: string): boolean {
+  return path === '~' || path.startsWith('~/') || (process.platform === 'win32' && path.startsWith('~\\'))
+}
+
+/**
  * Install one delegation-tool composition.
  * The owning composition shares its registrations across Agents; child startup resolves the selected preset.
  * @param ctx - Context that owns the registrations.
@@ -165,6 +193,63 @@ export function apply(ctx: Context, config: Config): void {
   const toolName = config.toolName ?? 'subagent'
 
   const modelSelectionEnabled = config.modelSelection === true
+  const childCwdEnabled = config.childCwd === true
+  const childCwdRoots = config.childCwdRoots ?? []
+  if (childCwdRoots.length > 0 && !childCwdEnabled) {
+    throw new Error('tool-subagent: childCwdRoots requires childCwd: true')
+  }
+  for (const root of childCwdRoots) {
+    if (!isAbsolute(root) && !isHomePrefixed(root)) {
+      throw new Error(`tool-subagent: childCwdRoots entries must be absolute paths or start with "~": ${JSON.stringify(root)}`)
+    }
+  }
+  // Roots are checked through the filesystem service the delegation seam resolves with.
+  const fs = childCwdRoots.length > 0 ? ctx.get('fs') : undefined
+  if (childCwdRoots.length > 0 && fs === undefined) {
+    throw new Error('tool-subagent: childCwdRoots requires the fs service')
+  }
+
+  /**
+   * Reject a model-supplied child directory outside the configured roots. The requested
+   * directory and each root resolve through the filesystem service the delegation seam
+   * uses, so containment is judged on canonical identities and a symlink counts as its
+   * target. A directory the service cannot resolve is left to the seam, which rejects it
+   * with its own diagnostic.
+   * @param requested - the model-supplied `cwd`, passed on unchanged.
+   * @param parent - calling Agent whose current directory relative paths resolve from.
+   * @param signal - cancellation of the calling tool execution.
+   */
+  const admitChildCwd = async (requested: string, parent: Agent, signal: AbortSignal): Promise<void> => {
+    if (childCwdRoots.length === 0 || fs === undefined) return
+    const workingDirectory = ctx.get('workingDirectory')
+    if (workingDirectory === undefined) {
+      throw new ToolContextUnavailableError('cannot check the requested child directory because the `workingDirectory` service is unavailable')
+    }
+    let target: FsTarget
+    try {
+      target = await fs.resolve(requested, { cwd: await workingDirectory.ensure(parent, signal), signal })
+    } catch (error) {
+      // The seam reports a directory the filesystem cannot resolve.
+      signal.throwIfAborted()
+      if (error instanceof FsError) return
+      throw error
+    }
+    for (const root of childCwdRoots) {
+      let rootTarget: FsTarget
+      try {
+        rootTarget = await fs.resolve(root, { signal })
+      } catch (error) {
+        // A root the filesystem cannot resolve grants nothing.
+        signal.throwIfAborted()
+        if (error instanceof FsError) continue
+        throw error
+      }
+      if (fs.contains(rootTarget, target)) return
+    }
+    throw new ToolArgsError([
+      `cwd ${JSON.stringify(requested)} is outside the directories this tool may start a subagent in; request a directory inside one of: ${childCwdRoots.map(root => JSON.stringify(root)).join(', ')}`,
+    ])
+  }
 
   const assertSubagentProviderConfiguration = (subagentProvider: SubagentProvider): void => {
     presets.assertProvider(subagentProvider)
@@ -233,6 +318,13 @@ export function apply(ctx: Context, config: Config): void {
           ? ' Changing the route can prevent provider-side reuse of the inherited conversation prefix.'
           : ''),
       parameters: {
+        ...childCwdEnabled ? {
+          cwd: {
+            type: 'string' as const,
+            description: 'Initial child working directory. Relative paths use your current directory; omitted inherits it. Later directory changes in either agent are independent.'
+              + (childCwdRoots.length === 0 ? '' : ` Must be inside one of: ${childCwdRoots.join(', ')}.`),
+          },
+        } : {},
         description: {
           type: 'string',
           required: true,
@@ -339,7 +431,10 @@ export function apply(ctx: Context, config: Config): void {
         }
         exec.signal.throwIfAborted()
         const maxDepth = ctx.subagents.resolveMaxDepth(config.maxDepth)
+        const childCwd = childCwdEnabled ? (args as { cwd?: string }).cwd : undefined
+        if (childCwd !== undefined) await admitChildCwd(childCwd, parent, exec.signal)
         const request = {
+          ...childCwd === undefined ? {} : { cwd: childCwd },
           prompt: [{ type: 'text', text: args.prompt }] as ContentBlock[],
           parent,
           ...agentPreset === undefined ? {} : { agentPreset },
