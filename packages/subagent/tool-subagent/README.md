@@ -25,7 +25,7 @@ Use this package to give an agent a named tool that delegates work to a configur
 <a id="use-this-package"></a>
 ## Use this package
 
-The child starts in the caller's workspace directory; the tool takes no directory argument. Existing children retain their own directories when the caller's directory changes.
+By default the model may pass an optional `cwd`: the child's initial working directory, absolute or relative to the caller's current directory. Without it the child starts in the caller's workspace directory. The requested directory becomes the child's workspace root, so its instruction chain, skill discovery, and workspace-write boundary follow that checkout while the Session header keeps the caller's original project. A row with `childCwd: false` removes the argument. Existing children retain their own directories when the caller's directory changes.
 
 Mount one instance per delegation target, each with a distinct `toolName`. The tool exists exactly while its provider does, so sibling load order and provider reloads never strand it.
 
@@ -48,6 +48,8 @@ Load the subagent service, an in-process or remote backend, and this tool; then 
 | `toolName` | `subagent` | Model-facing tool name; distinct for every loaded instance |
 | `modelSelection` | `false` | Expose optional child route fields; requires provider `agentOptions` support |
 | `modelDiscovery` | `false` | Register `list_subagent_models`; enable on one instance per tool scope |
+| `childCwd` | `true` | Expose the optional child `cwd` argument; `false` removes it, so every child starts in the caller's directory |
+| `childCwdRoots` | `[]` | Directories a requested `cwd` must lie in (absolute paths or `~`/`~/…`); empty allows any directory the delegation seam accepts |
 | `agentOptions` | — | Configured child `provider`, `model`, adapter-owned `reasoningEffort`, and positive `maxTokens` defaults; requires provider `agentOptions` support and overlays any provider-owned route defaults |
 | `agentPreset` | — | Default independent child preset id; requires in-process spawn |
 | `allowedAgentPresets` | — | Non-empty preset-id allowlist exposed as the model's optional `agent_preset` enum; must include `agentPreset` when both are set |
@@ -141,11 +143,11 @@ Read these pages when the package-level contract is not enough; they move from t
 
 #### What the model sees
 
-The generated default [`subagent` schema](../../../docs/tool-catalog.md#deepseek-aidsh-tool-subagent) appears under the configured tool name while its provider exists. An instance with `modelSelection` adds `provider`, `model`, and `reasoning_effort` in every Session. The `provider` description asks for `provider` and `model` together only when the task requires a specific model. It names `list_subagent_models` as the source of provider ids when the same instance enables `modelDiscovery`. `allowedAgentPresets` adds the `agent_preset` enum and guidance for the default or inherited selection. Context inheritance and continuation support determine task and follow-up descriptions. Agent restrictions apply to inherited preset delegation tools in schemas, guidance, and execution, including when historical `toolFilter` overrides are restored; sibling Agents remain unaffected. Preset-selection guidance depends only on the tool configuration, so it does not depend on other presets’ declaration order.
+The generated default [`subagent` schema](../../../docs/tool-catalog.md#deepseek-aidsh-tool-subagent) appears under the configured tool name while its provider exists: `description`, `prompt`, and the optional `name` and `cwd`. A requested `cwd` outside `childCwdRoots` fails the call before any child exists. An instance with `modelSelection` adds `provider`, `model`, and `reasoning_effort` in every Session. The `provider` description asks for `provider` and `model` together only when the task requires a specific model. It names `list_subagent_models` as the source of provider ids when the same instance enables `modelDiscovery`. `allowedAgentPresets` adds the `agent_preset` enum and guidance for the default or inherited selection. Context inheritance and continuation support determine task and follow-up descriptions. Agent restrictions apply to inherited preset delegation tools in schemas, guidance, and execution, including when historical `toolFilter` overrides are restored; sibling Agents remain unaffected. Preset-selection guidance depends only on the tool configuration, so it does not depend on other presets’ declaration order.
 
 #### Token effect
 
-Fixed schema cost per parent request, including the optional `name` field; `modelSelection` adds three optional route fields, while preset selection adds one enum parameter and default guidance. Each tool instance adds one schema; the delegation tools share one short system-prompt section.
+Fixed schema cost per parent request, including the optional `name` and `cwd` fields; `modelSelection` adds three optional route fields, while preset selection adds one enum parameter and default guidance. Each tool instance adds one schema; the delegation tools share one short system-prompt section.
 
 #### KV Cache effect
 

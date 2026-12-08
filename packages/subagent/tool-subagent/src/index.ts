@@ -70,17 +70,16 @@ export interface Config extends PresetSelectionConfig {
    */
   modelDiscovery?: boolean
   /**
-   * Expose the optional child `cwd` parameter: the child's initial working
-   * directory, absolute or relative to the calling agent's current directory.
-   * Off (default), every child starts in the caller's directory. The child's
-   * workspace-write boundary, instruction chain, and skill discovery follow
-   * the requested directory.
+   * Remove the optional child `cwd` parameter, so every child starts in the
+   * caller's directory. Off (default), the model may request the child's
+   * initial working directory, absolute or relative to the calling agent's
+   * current directory; the child's workspace-write boundary, instruction
+   * chain, and skill discovery follow the requested directory.
    */
   childCwd?: boolean
   /**
    * Directories a requested child `cwd` must lie in: absolute paths or `~`/`~/…`.
-   * An empty list allows any directory the delegation seam accepts. Requires
-   * `childCwd`.
+   * An omitted or empty list allows any directory the delegation seam accepts.
    */
   childCwdRoots?: string[]
   /**
@@ -105,7 +104,7 @@ export const Config: z<Config> = z.object({
   toolName: z.string().default('subagent'),
   modelSelection: z.boolean().default(false),
   modelDiscovery: z.boolean().default(false),
-  childCwd: z.boolean().default(false),
+  childCwd: z.boolean().default(true),
   childCwdRoots: z.array(z.string()).default([]),
   // Prevent Schemastery from materializing omitted agentOptions as `{}`.
   agentOptions: z.object({
@@ -193,11 +192,8 @@ export function apply(ctx: Context, config: Config): void {
   const toolName = config.toolName ?? 'subagent'
 
   const modelSelectionEnabled = config.modelSelection === true
-  const childCwdEnabled = config.childCwd === true
+  const childCwdEnabled = config.childCwd !== false
   const childCwdRoots = config.childCwdRoots ?? []
-  if (childCwdRoots.length > 0 && !childCwdEnabled) {
-    throw new Error('tool-subagent: childCwdRoots requires childCwd: true')
-  }
   for (const root of childCwdRoots) {
     if (!isAbsolute(root) && !isHomePrefixed(root)) {
       throw new Error(`tool-subagent: childCwdRoots entries must be absolute paths or start with "~": ${JSON.stringify(root)}`)

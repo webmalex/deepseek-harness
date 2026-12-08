@@ -112,7 +112,9 @@ describe('dsh-tool-subagent', () => {
     const ctx = await setup({ provider: 'mock' })
     const schema = ctx.tools.getAll().find(s => s.name === 'subagent')
     const props = (schema!.parameters as { properties?: Record<string, unknown> }).properties ?? {}
+    // The fork exposes the child `cwd` by default (kb-child-cwd.spec.ts covers its policy).
     expect(Object.keys(props).sort()).toEqual([
+      'cwd',
       'description',
       'name',
       'prompt',

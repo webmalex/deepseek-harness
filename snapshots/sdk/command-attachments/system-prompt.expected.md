@@ -26,7 +26,7 @@ Use the read tool — not shell commands like cat, sed, head, or tail — to ins
 
 Read an existing file before overwriting it with write and prefer edit for targeted changes.
 
-Read a file before editing it unless you just created or edited it in this session.
+old_string must match the current file contents; a prior read is not required.
 
 Prefer apply_patch over separate edit calls for changes across files or separated regions. Give every hunk enough surrounding context lines to match one place in the current file. The whole patch is checked first (syntax, hunk matching, missing files) and a rejected patch changes nothing; once applying starts, operations run in order, stop at the first failure, and are not rolled back, so re-read affected files before retrying when needed.
 

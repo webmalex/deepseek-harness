@@ -302,6 +302,10 @@
       "parameters": {
         "type": "object",
         "properties": {
+          "cwd": {
+            "type": "string",
+            "description": "Initial child working directory. Relative paths use your current directory; omitted inherits it. Later directory changes in either agent are independent."
+          },
           "description": {
             "type": "string",
             "description": "A short (3-5 word) description of the delegated task, for display. Use the language of the user's current request."
@@ -327,6 +331,10 @@
       "parameters": {
         "type": "object",
         "properties": {
+          "cwd": {
+            "type": "string",
+            "description": "Initial child working directory. Relative paths use your current directory; omitted inherits it. Later directory changes in either agent are independent."
+          },
           "description": {
             "type": "string",
             "description": "A short (3-5 word) description of the delegated task, for display. Use the language of the user's current request."
@@ -894,6 +902,10 @@
         "parameters": {
           "type": "object",
           "properties": {
+            "cwd": {
+              "type": "string",
+              "description": "Initial child working directory. Relative paths use your current directory; omitted inherits it. Later directory changes in either agent are independent."
+            },
             "description": {
               "type": "string",
               "description": "A short (3-5 word) description of the delegated task, for display. Use the language of the user's current request."
@@ -919,6 +931,10 @@
         "parameters": {
           "type": "object",
           "properties": {
+            "cwd": {
+              "type": "string",
+              "description": "Initial child working directory. Relative paths use your current directory; omitted inherits it. Later directory changes in either agent are independent."
+            },
             "description": {
               "type": "string",
               "description": "A short (3-5 word) description of the delegated task, for display. Use the language of the user's current request."
@@ -1485,6 +1501,10 @@
         "parameters": {
           "type": "object",
           "properties": {
+            "cwd": {
+              "type": "string",
+              "description": "Initial child working directory. Relative paths use your current directory; omitted inherits it. Later directory changes in either agent are independent."
+            },
             "description": {
               "type": "string",
               "description": "A short (3-5 word) description of the delegated task, for display. Use the language of the user's current request."
@@ -1510,6 +1530,10 @@
         "parameters": {
           "type": "object",
           "properties": {
+            "cwd": {
+              "type": "string",
+              "description": "Initial child working directory. Relative paths use your current directory; omitted inherits it. Later directory changes in either agent are independent."
+            },
             "description": {
               "type": "string",
               "description": "A short (3-5 word) description of the delegated task, for display. Use the language of the user's current request."
