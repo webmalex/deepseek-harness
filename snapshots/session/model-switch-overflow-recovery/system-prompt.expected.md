@@ -12,7 +12,7 @@ Use the read tool — not shell commands like cat, sed, head, or tail — to ins
 
 Read an existing file before overwriting it with write and prefer edit for targeted changes.
 
-Read a file before editing it unless you just created or edited it in this session.
+old_string must match the current file contents; a prior read is not required.
 
 Use the glob tool — not shell find — to discover files by path pattern.
 
@@ -60,7 +60,7 @@ Use the read tool — not shell commands like cat, sed, head, or tail — to ins
 
 Read an existing file before overwriting it with write and prefer edit for targeted changes.
 
-Read a file before editing it unless you just created or edited it in this session.
+old_string must match the current file contents; a prior read is not required.
 
 Use the glob tool — not shell find — to discover files by path pattern.
 
