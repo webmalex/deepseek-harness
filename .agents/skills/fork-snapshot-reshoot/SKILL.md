@@ -29,4 +29,5 @@ A schema that diverges from upstream (the delegation tools' `cwd` parameter) kee
 ## Scope discipline
 
 - Keep fork-owned tests in `kb-*`-prefixed files, outside upstream specs, so they neither touch snapshots nor conflict with upstream files.
+- A paired README edit (README.md + README.zh.md) re-records the pair in the same change with `pnpm run verify-translation-pairing --write <pair>`; synced content with stale confirmation hashes turns the pairing gate red the same way a stale snapshot turns replay red.
 - Review every snapshot diff before committing; a refresh must explain its diffs, not hide them in a mass commit.
