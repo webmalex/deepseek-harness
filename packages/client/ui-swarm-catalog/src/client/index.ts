@@ -7,7 +7,8 @@
  * `sidebar.right.pane.tab.title`, both under the definition's id. The body
  * reads the Session list through the standard `useSessions` seat and opens a
  * child session through `ctx.uiWorkspace.openSession`, the same call the
- * Session list rows make.
+ * Session list rows make, and then opens the swarm tab in that session
+ * through `ctx.sidebarRight.openTabIn`, so the tab survives the move.
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-api-session-controller/client'
@@ -16,8 +17,9 @@ import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
-import { SWARM_ID, swarmDefinition } from './definition.ts'
+import { SWARM_ID, SWARM_KIND, swarmDefinition } from './definition.ts'
 import { en, ja, es, fr, de, ru, pt, zh, NS, type SwarmKey } from './locales.ts'
+import { swarmOpenSession } from './swarm-navigate.ts'
 import { SwarmTabBody, type SwarmTabInjected } from './SwarmTabBody.tsx'
 import { SwarmTabTitle } from './SwarmTabTitle.tsx'
 
@@ -31,8 +33,8 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   }
 }
 
-/** Required browser services: the keyed seats, copy, the tab registry, and Session opening. */
-export const inject = ['slots', 'locale', 'sidebarRightTabs', 'uiWorkspace']
+/** Required browser services: the keyed seats, copy, the tab registry, and the two navigation services. */
+export const inject = ['slots', 'locale', 'sidebarRightTabs', 'uiWorkspace', 'sidebarRight']
 
 /**
  * Client plugin body: register the type, its dictionaries, and the body and
@@ -44,7 +46,14 @@ export function apply(ctx: ClientContext): void {
   ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'ui-swarm-catalog: dictionaries')
   ctx.effect(() => ctx.sidebarRightTabs.register(swarmDefinition(t)), 'ui-swarm-catalog: swarm tab type')
   const openSession: SwarmTabInjected['openSession'] = (sessionId) => {
-    ctx.uiWorkspace.openSession(sessionId)
+    swarmOpenSession(
+      {
+        openSession: (childId) => { ctx.uiWorkspace.openSession(childId) },
+        openTabIn: (childId, kind) => { ctx.sidebarRight.openTabIn(childId, kind) },
+      },
+      sessionId,
+      SWARM_KIND,
+    )
   }
   ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
     name: 'sidebar.right.pane.tab',

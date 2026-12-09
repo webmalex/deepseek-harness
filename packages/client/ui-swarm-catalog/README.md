@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-This package adds the Swarm tab to the Web client's right Sidebar. The tab shows the subagent Sessions around the Session on screen: the swarm parent roots the tree, direct child Sessions list newest first inside their repository groups, and each row shows its running state, model selection, and age. Opening a row navigates to that child Session the same way the Session list does. The Web bundle loads this package; it adds no model-facing input.
+This package adds the Swarm tab to the Web client's right Sidebar. The tab shows the subagent Sessions around the Session on screen: the swarm parent roots the tree, direct child Sessions list newest first inside their repository groups, and each row shows its running state, model selection, and age. Opening a row navigates to that child Session the same way the Session list does and opens the Swarm tab in it. The Web bundle loads this package; it adds no model-facing input.
 
 ## Table of Contents
 
@@ -26,9 +26,9 @@ This package adds the Swarm tab to the Web client's right Sidebar. The tab shows
 
 Open the guide page in the right Sidebar and select **Swarm**; the type opens by kind and shows the swarm around the Session the tab sits in. A Session that has a parent — or that is itself a swarm parent, with a subagent catalog or visible child Sessions — roots the tree at that parent; a Session outside any swarm shows a one-line empty state instead.
 
-The tree lists the parent's direct child Sessions from the Session list, newest first, grouped by the basename of each child's working directory; children without a directory land in a trailing no-directory group. Each row shows a status dot with the child's label, then its state, model selection as `provider/model`, with the reasoning effort appended when one is recorded, and its age in whole minutes below an hour and whole hours above. The age text refreshes every 30 seconds while the tab stays open.
+The tree lists the parent's direct child Sessions from the Session list, newest first, grouped by the basename of each child's working directory — the child's projected `workingDirectory`, falling back to the row's header directory — and children without a directory land in a trailing no-directory group. Each row shows a status dot with the child's own description as its label, then its state, model selection as `provider/model`, with the reasoning effort appended when one is recorded, and its age in whole minutes below an hour and whole hours above. The age text refreshes every 30 seconds while the tab stays open.
 
-Activating a row — click or Enter — opens that Session through the same Workspace call the Session list rows use. The tab stays open, and the tree re-roots by the new Session's parent, so moving between sibling children keeps the same tree with both rows visible.
+Activating a row — click or Enter — opens that Session through the same Workspace call the Session list rows use and then opens the Swarm tab in that Session, so the right Sidebar keeps showing the swarm after the move. The tree re-roots by the new Session's parent, so moving between sibling children keeps the same tree with both rows visible.
 
 -----
 
@@ -38,15 +38,16 @@ Activating a row — click or Enter — opens that Session through the same Work
 <details>
 <summary>Implementation internals — click to expand</summary>
 
-The Client export registers the swarm type in `ctx.sidebarRightTabs`, its eight-language dictionaries under the `swarmCatalog` namespace, and two keyed seats owned by the type's id: the body at `sidebar.right.pane.tab` and the chip title at `sidebar.right.pane.tab.title`. Each seat registration goes through `ctx.slots.inject`, so it appears when the Sidebar declares the seat, leaves with the Sidebar's declaration, and disposes with this plugin's fiber. The body reads the Session list through the standard `useSessions` seat and opens Sessions through `ctx.uiWorkspace.openSession`; it holds no store and no subscription of its own.
+The Client export registers the swarm type in `ctx.sidebarRightTabs`, its eight-language dictionaries under the `swarmCatalog` namespace, and two keyed seats owned by the type's id: the body at `sidebar.right.pane.tab` and the chip title at `sidebar.right.pane.tab.title`. Each seat registration goes through `ctx.slots.inject`, so it appears when the Sidebar declares the seat, leaves with the Sidebar's declaration, and disposes with this plugin's fiber. The body reads the Session list through the standard `useSessions` seat, opens Sessions through `ctx.uiWorkspace.openSession`, and opens their Swarm tab through `ctx.sidebarRight.openTabIn`; it holds no store and no subscription of its own.
 
-Rooting, listing, grouping, model formatting, and aging are pure functions over a `SessionListState` snapshot in `swarm-tree.ts`, so the specs feed snapshots directly without render machinery. Only rows the Host catalog marks `origin: 'subagent'` count as children; a parent roots at itself through its `subagentCatalog` projection even when no child Session row has arrived yet, while an empty catalog and no listed children leave the Session outside any swarm.
+Rooting, listing, grouping, labels, model formatting, aging, and the row's navigation action are pure functions over a `SessionListState` snapshot in `swarm-tree.ts` and `swarm-navigate.ts`, so the specs feed snapshots and mock services directly without render machinery. Only rows the Host catalog marks `origin: 'subagent'` count as children; a parent roots at itself through its `subagentCatalog` projection even when no child Session row has arrived yet, while an empty catalog and no listed children leave the Session outside any swarm. A row's label is the child's own description from the parent's catalog, or the composite `<parent> / <child>` display title's part after the last separator, or the short session id.
 
 | File | Role |
 |---|---|
 | [`src/client/index.ts`](src/client/index.ts) | Type, dictionaries, and keyed seat registrations |
 | [`src/client/definition.ts`](src/client/definition.ts) | The swarm type's registry definition |
 | [`src/client/swarm-tree.ts`](src/client/swarm-tree.ts) | Pure root, children, group, model, age, and status logic |
+| [`src/client/swarm-navigate.ts`](src/client/swarm-navigate.ts) | The row's session-then-tab navigation action |
 | [`src/client/SwarmTabBody.tsx`](src/client/SwarmTabBody.tsx) | The grouped tree body |
 | [`src/client/SwarmTabTitle.tsx`](src/client/SwarmTabTitle.tsx) | The chip title |
 | [`src/client/locales.ts`](src/client/locales.ts) | Tab copy in eight languages |

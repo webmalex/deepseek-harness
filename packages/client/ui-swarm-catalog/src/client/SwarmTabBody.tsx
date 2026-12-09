@@ -5,10 +5,10 @@
  * The tree roots at the swarm parent of the session on screen (the session
  * itself when it is the parent) and lists the parent's direct children from
  * the Session list, newest first inside each repository group. A row opens
- * its session; the tab stays open and the next render roots the tree by the
- * new session's parent, so moving between sibling children never falls back
- * to the parent's own view. A session outside any swarm shows the one-line
- * empty state.
+ * its session and opens the swarm tab in it; the next render roots the tree
+ * by the new session's parent, so moving between sibling children never
+ * falls back to the parent's own view. A session outside any swarm shows the
+ * one-line empty state.
  */
 import { useEffect, useState, type ReactNode } from 'react'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'

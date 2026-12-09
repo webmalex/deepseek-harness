@@ -3,10 +3,12 @@
  *
  * The tab draws the subagent sessions around the Session on screen: the tree
  * root is the swarm parent, its direct children come from the Session list,
- * grouped by the basename of their working directory. Everything here is a
+ * grouped by the basename of each child's working directory (the projected
+ * `workingDirectory`, else the row's header directory). Everything here is a
  * pure function of a `SessionListState` snapshot, so component specs feed
  * props directly and this module stays render-free.
  */
+import { selectSessionDirectory } from '@deepseek-ai/dsh-api-session-controller/client/directories'
 import type { SessionListState, SessionProjectionMap } from '@deepseek-ai/dsh-api-session-controller/client'
 import type {} from '@deepseek-ai/dsh-agent/types'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
@@ -30,7 +32,11 @@ export interface SwarmRow {
   readonly model: string | undefined
   /** The row's list timestamp; the render-time age derives from it. */
   readonly updatedAt: number
-  /** Absolute working directory the row groups by, or undefined when the list carries none. */
+  /**
+   * Absolute working directory the row groups by — the projected
+   * `workingDirectory`, else the header directory — or undefined when the
+   * list carries none.
+   */
   readonly cwd: string | undefined
 }
 
@@ -107,6 +113,39 @@ export function swarmStatusKey(running: boolean): 'status.running' | 'status.ina
   return running ? 'status.running' : 'status.inactive'
 }
 
+/** Separator a listing row's composite `<parent> / <child>` display title carries. */
+const TITLE_SEPARATOR = ' / '
+
+/**
+ * One row's label: the child's own description, never the inherited swarm
+ * parent's title. The parent's catalog description wins; a composite display
+ * title contributes its part after the last separator; anything else falls
+ * back to the short session id.
+ * @param sessionId - the child session's id, for the short-id fallback.
+ * @param displayTitle - the listing row's display title, composite or plain.
+ * @param description - the child's own description from the parent's catalog.
+ * @returns the label the row displays.
+ */
+export function swarmLabelOf(
+  sessionId: SessionId,
+  displayTitle: string | undefined,
+  description: string | undefined,
+): string {
+  if (description !== undefined && description !== '') return description
+  if (displayTitle !== undefined && displayTitle !== '') {
+    const cut = displayTitle.lastIndexOf(TITLE_SEPARATOR)
+    if (cut < 0) return displayTitle
+    const own = displayTitle.slice(cut + TITLE_SEPARATOR.length)
+    return own === '' ? shortSessionId(sessionId) : own
+  }
+  return shortSessionId(sessionId)
+}
+
+/** The short id a row falls back to when no description survives. */
+function shortSessionId(sessionId: SessionId): string {
+  return sessionId.slice(0, 8)
+}
+
 /** The path's final segment over both separators; a root or bare path has none. */
 function basenameOf(cwd: string): string {
   const cut = Math.max(cwd.lastIndexOf('/'), cwd.lastIndexOf('\\'))
@@ -133,17 +172,19 @@ function compareRows(left: SwarmRow, right: SwarmRow): number {
  */
 export function swarmChildrenOf(state: SessionListState, rootId: SessionId): readonly SwarmRow[] {
   const rows: SwarmRow[] = []
+  const catalog = state.projectionsBySession[rootId]?.values.subagentCatalog
   for (const row of Object.values(state.byId)) {
     if (row.parentId !== rootId || row.origin !== 'subagent') continue
     const projected = state.projectionsBySession[row.id]?.values.modelSelection
       ?? row.projectionValues?.modelSelection
+    const description = catalog?.find(entry => entry.id === row.id)?.label
     rows.push({
       sessionId: row.id,
-      label: row.displayTitle,
+      label: swarmLabelOf(row.id, row.displayTitle, description),
       running: row.running,
       model: formatModelSelection(projected),
       updatedAt: row.updatedAt,
-      cwd: row.cwd,
+      cwd: selectSessionDirectory(state, row.id),
     })
   }
   return rows.sort(compareRows)

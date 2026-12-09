@@ -19,6 +19,7 @@ import {
   swarmAgeOf,
   swarmChildrenOf,
   swarmGroupsOf,
+  swarmLabelOf,
   swarmRootOf,
   swarmStatusKey,
 } from '../src/client/swarm-tree.ts'
@@ -44,6 +45,11 @@ function summary(over: Partial<SessionSummary> & Pick<SessionSummary, 'id'>): Se
 /** A ready projection snapshot holding exactly the given values. */
 function projection(values: SessionProjectionSnapshot['values']): SessionProjectionSnapshot {
   return { values, state: 'ready', error: null }
+}
+
+/** A ready projection snapshot over declared values plus a `workingDirectory` key the client values type does not declare. */
+function projectionWith(values: SessionProjectionSnapshot['values'], extra: Record<string, unknown>): SessionProjectionSnapshot {
+  return projection(Object.assign({}, values, extra))
 }
 
 /** A list snapshot over the given rows, in the given order. */
@@ -158,6 +164,68 @@ describe('swarmChildrenOf', () => {
     expect(groups.flatMap(group => group.rows.map(row => row.sessionId))).toEqual([CHILD_A, CHILD_B])
   })
 
+  it('groups by each child\'s projected working directory over an identical header cwd', () => {
+    const state = listState(
+      [
+        summary({ id: PARENT, cwd: '/home/me/kb/duty', updatedAt: 5_000 }),
+        summary({
+          id: CHILD_A, parentId: PARENT, origin: 'subagent', displayTitle: 'worker',
+          cwd: '/home/me/kb/duty', updatedAt: 3_000,
+        }),
+        summary({
+          id: CHILD_B, parentId: PARENT, origin: 'subagent', displayTitle: 'reviewer',
+          cwd: '/home/me/kb/duty', updatedAt: 4_000,
+        }),
+        summary({
+          id: CHILD_C, parentId: PARENT, origin: 'subagent', displayTitle: 'builder',
+          cwd: '/home/me/src2/bin/dutyctl', updatedAt: 3_500,
+        }),
+      ],
+      {
+        [CHILD_A]: projectionWith({}, { workingDirectory: '/Users/malex/src2/forks/deepseek-harness-ui-swarm-catalog' }),
+        [CHILD_B]: projectionWith({}, { workingDirectory: '/Users/malex/src2/forks/deepseek-harness' }),
+      },
+    )
+    const groups = swarmGroupsOf(swarmChildrenOf(state, PARENT))
+    expect(groups.map(group => [group.label, group.cwd])).toEqual([
+      ['deepseek-harness', '/Users/malex/src2/forks/deepseek-harness'],
+      ['deepseek-harness-ui-swarm-catalog', '/Users/malex/src2/forks/deepseek-harness-ui-swarm-catalog'],
+      ['dutyctl', '/home/me/src2/bin/dutyctl'],
+    ])
+  })
+
+  it('labels each row with the child\'s own description over the inherited parent title', () => {
+    const state = listState(
+      [
+        summary({ id: PARENT, displayTitle: '!duty тик 12-08 10:31' }),
+        summary({
+          id: CHILD_A, parentId: PARENT, origin: 'subagent',
+          displayTitle: '!duty тик 12-08 10:31', updatedAt: 3_000,
+        }),
+        summary({
+          id: CHILD_B, parentId: PARENT, origin: 'subagent',
+          displayTitle: '!duty тик 12-08 10:31 / Research subagent cwd context', updatedAt: 4_000,
+        }),
+        summary({ id: CHILD_C, parentId: PARENT, origin: 'subagent', displayTitle: '', updatedAt: 2_000 }),
+      ],
+      {
+        [PARENT]: projection({
+          subagentCatalog: [
+            { id: CHILD_A, mode: 'one-shot', createdAt: 0, label: 'Research subagent cwd context' },
+            { id: CHILD_B, mode: 'one-shot', createdAt: 0 },
+            { id: CHILD_C, mode: 'one-shot', createdAt: 0 },
+          ],
+        }),
+      },
+    )
+    const rows = swarmChildrenOf(state, PARENT)
+    expect(rows.map(row => [row.sessionId, row.label])).toEqual([
+      [CHILD_B, 'Research subagent cwd context'],
+      [CHILD_A, 'Research subagent cwd context'],
+      [CHILD_C, 'child-c'],
+    ])
+  })
+
   it('returns nothing when the root has no listed children', () => {
     expect(swarmChildrenOf(listState([summary({ id: PARENT })]), PARENT)).toEqual([])
   })
@@ -232,5 +300,25 @@ describe('swarmStatusKey', () => {
   it('maps the running state to its dictionary key', () => {
     expect(swarmStatusKey(true)).toBe('status.running')
     expect(swarmStatusKey(false)).toBe('status.inactive')
+  })
+})
+
+describe('swarmLabelOf', () => {
+  it('prefers the child\'s own catalog description', () => {
+    expect(swarmLabelOf(CHILD_A, '!duty тик 12-08 10:31', 'Research subagent cwd context'))
+      .toBe('Research subagent cwd context')
+  })
+
+  it('strips a composite display title after the last parent / child separator', () => {
+    expect(swarmLabelOf(CHILD_B, '!duty тик 12-08 10:31 / Research subagent cwd context', undefined))
+      .toBe('Research subagent cwd context')
+    expect(swarmLabelOf(CHILD_B, 'a / b / c', undefined)).toBe('c')
+    expect(swarmLabelOf(CHILD_B, 'plain title', undefined)).toBe('plain title')
+  })
+
+  it('falls back to the short session id when nothing carries a name', () => {
+    expect(swarmLabelOf(CHILD_C, undefined, undefined)).toBe('child-c')
+    expect(swarmLabelOf(CHILD_C, '', '')).toBe('child-c')
+    expect(swarmLabelOf(CHILD_B, 'parent / ', undefined)).toBe('child-b')
   })
 })
