@@ -191,3 +191,10 @@ Docs accompany every code change: update affected README and JSDoc contracts tog
 ## Vendoring policy
 
 `vendor/` packages are pinned source copies (manifest with upstream SHAs in [vendor/README.md](vendor/README.md)). Update via the sync procedure there; re-apply or retire the logged local modifications; rerun `pnpm run test && pnpm run build`.
+
+## Fork delta
+
+This fork carries local deltas on upstream; keep each one reviewable at rebase.
+
+- **Snapshot re-shoot:** a change to a system prompt or tool schema that reaches model input re-shoots the affected recorded-session snapshots in the same change, and a rebase onto a new upstream release re-shoots before push. Procedure, timestamp normalization, and the pwsh sidecar trap: [fork-snapshot-reshoot](.agents/skills/fork-snapshot-reshoot/SKILL.md).
+- **Fork-owned tests** live in `kb-*`-prefixed files, outside upstream specs, so rebase conflicts stay off upstream files.
