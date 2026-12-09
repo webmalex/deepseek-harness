@@ -13,7 +13,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { swarmAgeOf, swarmChildrenOf, swarmGroupsOf, swarmRootOf, type SwarmGroup, type SwarmRow } from './swarm-tree.ts'
+import { swarmAgeOf, swarmChildrenOf, swarmGroupsOf, swarmRootOf, swarmStatusKey, type SwarmGroup, type SwarmRow } from './swarm-tree.ts'
 import css from './SwarmTab.module.css'
 
 /** Business action the tab body needs from the apply closure. */
@@ -58,7 +58,7 @@ function SwarmRowView({ row, now, open, t }: {
   open: (sessionId: SessionId) => void
   t: SwarmTabProps['t']
 }): ReactNode {
-  const status = row.running ? t('status.running') : t('status.inactive')
+  const status = t(swarmStatusKey(row.running))
   const age = ageText(row, now, t)
   const meta = [status, row.model, age].filter(value => value !== undefined).join(' · ')
   const openRow = (): void => { open(row.sessionId) }

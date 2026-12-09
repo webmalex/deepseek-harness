@@ -8,7 +8,9 @@
  * props directly and this module stays render-free.
  */
 import type { SessionListState, SessionProjectionMap } from '@deepseek-ai/dsh-api-session-controller/client'
+import type {} from '@deepseek-ai/dsh-agent/types'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type {} from '@deepseek-ai/dsh-subagent/client'
 
 /** Coarse age of one row relative to the moment it renders. */
 export interface SwarmAge {
@@ -93,6 +95,16 @@ export function swarmAgeOf(updatedAt: number, now: number): SwarmAge | undefined
   return minutes < 60
     ? { value: minutes, unit: 'minutes' }
     : { value: Math.floor(minutes / 60), unit: 'hours' }
+}
+
+/**
+ * Locale key of one row's status word. Kept pure so specs pin the mapping
+ * without render machinery; the component resolves it through `t`.
+ * @param running - the row's live running state from the Session list.
+ * @returns the `status.*` dictionary key for the row.
+ */
+export function swarmStatusKey(running: boolean): 'status.running' | 'status.inactive' {
+  return running ? 'status.running' : 'status.inactive'
 }
 
 /** The path's final segment over both separators; a root or bare path has none. */
