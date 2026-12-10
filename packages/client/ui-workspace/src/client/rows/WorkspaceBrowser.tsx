@@ -1329,29 +1329,6 @@ export function WorkspaceBrowser({
           </div>
         )}
         <div className={clsx(css.headerActions, wide && searchExpanded && css.headerActionsHidden)}>
-          {/* kb-dsh:sessions-grouping-toggle — one click flips the panel between
-              the workspace tree and a single flat list; the menu it replaces for
-              this common toggle sits right next to it. The label names the view
-              the click switches TO. */}
-          {wide && (
-            <Tooltip
-              label={groupBy === 'flat' ? t('groupBy.workspace') : t('groupBy.flat')}
-              side="bottom"
-              delayMs={500}
-              portal
-            >
-              <button
-                type="button"
-                className={css.iconButton}
-                aria-label={groupBy === 'flat' ? t('groupBy.workspace') : t('groupBy.flat')}
-                onClick={() => {
-                  actions.setGroupBy(groupBy === 'flat' ? 'workspace' : 'flat')
-                }}
-              >
-                {groupBy === 'flat' ? <IconFolderCloseRegular size={16} /> : <IconFlatListOutlineRegular size={16} />}
-              </button>
-            </Tooltip>
-          )}
           {wide && (
             <ViewOptionsMenu
               groupBy={groupBy}
