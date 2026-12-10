@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-12-10-swarm-tab-roots-by-parent.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/feature/2026-12-10-swarm-tab-roots-by-parent.md
+/agent-note-the-swarm-tab-roots-by-parent-so-sibling-navigation-keeps-one-tree:
+  en: 1916e327afc4f658
+  zh: c0471b3ea49570ea
+/agent-note-the-swarm-tab-roots-by-parent-so-sibling-navigation-keeps-one-tree/problem:
+  en: bd394b612f8c1663
+  zh: bbe7878f4b142855
+/agent-note-the-swarm-tab-roots-by-parent-so-sibling-navigation-keeps-one-tree/decision:
+  en: 13e1f1ec4cc95f98
+  zh: 36b42951aa30742b
+/agent-note-the-swarm-tab-roots-by-parent-so-sibling-navigation-keeps-one-tree/alternatives-considered:
+  en: 429bf539b7e1aaae
+  zh: 190c4245343267e7
+/agent-note-the-swarm-tab-roots-by-parent-so-sibling-navigation-keeps-one-tree/consequences:
+  en: 139fba5891aaa346
+  zh: 0c0d7d57703c111d

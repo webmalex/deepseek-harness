@@ -143,6 +143,7 @@
     { "path": "./packages/client/ui-reference" },
     { "path": "./packages/client/ui-secret-mask" },
     { "path": "./packages/client/ui-subagent" },
+    { "path": "./packages/client/ui-swarm-catalog" },
     { "path": "./packages/client/ui-agent-team" },
     { "path": "./packages/experimental/client-ui-stats" },
     { "path": "./packages/client/ui-dockkit" },
