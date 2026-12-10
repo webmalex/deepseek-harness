@@ -300,6 +300,7 @@ export class SessionController extends TypertRemoteService {
     const source: MessageSource = {
       kind: request.content.length === 0 ? 'retry' : 'user',
       rpcId: request.requestId,
+      ...(request.origin === undefined ? {} : { origin: request.origin }),
       ...(clientTimeZone === undefined ? {} : { clientTimeZone }),
       ...(principal === undefined ? {} : { principal }),
     }

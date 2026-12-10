@@ -842,6 +842,63 @@ describe('subagent ownership fence', () => {
     }
     expect(followup).toHaveBeenCalledTimes(3)
   })
+
+  it('records an explicit origin tag on the prompt source and keeps omitted origins off the source', async () => {
+    const ctx = new Context()
+    await ctx.plugin(SessionStore)
+    await ctx.plugin(PersistedSessionDataService)
+    await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(AgentRegistry)
+    const session = await createLiveSession(ctx, { id: sid('session-origin-tag'), meta: { cwd: '/proj' } })
+    const followup = vi.fn()
+    const agent: Agent = {
+      id: session.id, session, model: await modelFor(ctx, session),
+      options: { provider: 'p', model: 'm' },
+      inbox: inboxFor(), status: 'idle', ctx, followup,
+      cancel: vi.fn(), whenIdle: () => Promise.resolve(),
+      runMaintenance: async () => { throw new Error('unexpected maintenance') },
+      send: vi.fn(), inject: vi.fn(), steer: vi.fn(),
+    }
+    await ctx.agents.register(agent)
+    const remote = await createSessionTestRemote(ctx, {
+      defaultModelSelection: () => ({ provider: 'p', model: 'm' }),
+      cwd: '/tmp',
+    })
+
+    const humanRequest = promptRequest({
+      sessionId: agent.id,
+      mode: 'queue' as const,
+      content: [{ type: 'text' as const, text: 'typed by the owner' }],
+      origin: 'human',
+    })
+    await expect(remote.prompt(humanRequest)).resolves.toMatchObject({ ok: true })
+    expect(followup).toHaveBeenNthCalledWith(1, expect.objectContaining({
+      source: { kind: 'user', rpcId: humanRequest.requestId, origin: 'human' },
+    }))
+
+    const automationRequest = promptRequest({
+      sessionId: agent.id,
+      mode: 'queue' as const,
+      content: [{ type: 'text' as const, text: 'sent by a program' }],
+      origin: 'automation',
+    })
+    await expect(remote.prompt(automationRequest)).resolves.toMatchObject({ ok: true })
+    expect(followup).toHaveBeenNthCalledWith(2, expect.objectContaining({
+      source: { kind: 'user', rpcId: automationRequest.requestId, origin: 'automation' },
+    }))
+
+    const upstreamRequest = promptRequest({
+      sessionId: agent.id,
+      mode: 'queue' as const,
+      content: [{ type: 'text' as const, text: 'upstream client' }],
+    })
+    await expect(remote.prompt(upstreamRequest)).resolves.toMatchObject({ ok: true })
+    expect(followup).toHaveBeenNthCalledWith(3, expect.objectContaining({
+      source: { kind: 'user', rpcId: upstreamRequest.requestId },
+    }))
+    const upstreamMessage = followup.mock.calls[2]?.[0]
+    expect(upstreamMessage).not.toHaveProperty('source.origin')
+  })
 })
 
 describe('degenerate composition (no persistence, no factory)', () => {
