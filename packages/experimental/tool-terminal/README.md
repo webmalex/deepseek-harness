@@ -56,12 +56,16 @@ The tools need `ctx.terminals` — a backend must be mounted — and the system-
 |---|---|---|
 | `enableRunInBackground` | `true` | Expose and accept `run_in_background`; `false` removes the schema field and rejects the argument |
 | `maxResultBytes` | `262144` | UTF-8 cap (minimum `64`) for each complete terminal result after wait, session, pagination, truncation, and job-status metadata |
+| `backgroundSendRequiresForegroundExit` | `true` | Hold a background send at `running` until the terminal's foreground command provably exits, instead of completing on the backend settle reason |
+| `backgroundSendExitPollMs` | `1000` | Interval between foreground-exit polls while a background send is held |
 
 The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-aidsh-tool-terminal) and [tool catalog](../../../docs/tool-catalog.md#deepseek-aidsh-tool-terminal) are the exhaustive sources for config fields and schemas.
 
 ### Background sends
 
 `terminal_send(run_in_background: true)` returns a job id immediately instead of waiting. The job is collected with `job_output`, which waits and reads incremental output, and stopped with `job_kill`, which delivers a real `SIGINT` to the foreground process group. Background mode fails before writing input when the jobs surface is absent.
+
+A backend settle reason does not prove the command exited: a quiet foreground command settles `inferred_idle` while still alive. With `backgroundSendRequiresForegroundExit` (default `true`), a send that settled for any reason other than `session_exit` while its session still runs is held at `running` and polled every `backgroundSendExitPollMs` until the shell has no live children for three consecutive polls — fifteen when none were ever seen — or the session leaves the running state. The completing `job_output` detail names the settle reason it overrode; `job_kill` ends the wait at once.
 
 ### Observable outcomes and failures
 
@@ -86,6 +90,8 @@ The package is a thin adapter: the six tools forward to `ctx.terminals` with the
 | File | Role |
 |---|---|
 | [`src/index.ts`](src/index.ts) | Six tool definitions, schemas, guidance section, background-job integration |
+| [`src/background.ts`](src/background.ts) | Job output source and the settled-send to job-outcome mapping |
+| [`src/foreground-exit.ts`](src/foreground-exit.ts) | The `pgrep`-based foreground-exit fact-check for background sends |
 | [`src/render.ts`](src/render.ts) | Result rendering and the complete-result UTF-8 cap |
 
 ### Result bounding
@@ -174,6 +180,7 @@ These limits define the model-facing surface that is absent. They are current pa
 
 - **No TUI or key-sequence surface** — named key sequences, full-screen TUI interaction, BEL, resize, and auto-start are not exposed in any schema.
 - **Background mode requires the jobs surface** — `run_in_background` needs both `@deepseek-ai/dsh-jobs` and its model-facing controller (`@deepseek-ai/dsh-tool-jobs`); without them the argument is rejected.
+- **Background completion evidence is POSIX-only** — the foreground-exit fact-check polls `pgrep -P`; where `pgrep` is unavailable, a held background send has no evidence source and stays `running` until the session exits or the job is killed.
 
 <a id="dev-note"></a>
 ### Dev Note
