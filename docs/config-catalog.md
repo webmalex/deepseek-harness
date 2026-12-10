@@ -5838,7 +5838,7 @@ export interface Config {
 ## `@deepseek-ai/dsh-tool-terminal`
 
 - `inject`: `terminals` · `tools` · `systemPrompt` · `workingDirectory`
-- `source`: [`packages/experimental/tool-terminal/src/index.ts:38`](../packages/experimental/tool-terminal/src/index.ts)
+- `source`: [`packages/experimental/tool-terminal/src/index.ts:44`](../packages/experimental/tool-terminal/src/index.ts)
 
 ```ts config-catalog
 /** Model-facing terminal tool configuration. */
@@ -5847,6 +5847,14 @@ export interface Config {
   enableRunInBackground?: boolean
   /** Maximum UTF-8 bytes in one complete terminal or task-output result. */
   maxResultBytes?: number
+  /**
+   * kb/dsh:ptybg-fact-check — hold a background send at `running` until the
+   * terminal's foreground command provably exits, instead of completing on the
+   * backend's settle reason (`inferred_idle` proves a quiet command alive) (default true).
+   */
+  backgroundSendRequiresForegroundExit?: boolean
+  /** Interval between foreground-exit polls of a background send. */
+  backgroundSendExitPollMs?: number
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-tool-terminal -->

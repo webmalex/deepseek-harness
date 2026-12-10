@@ -109,9 +109,11 @@ function stubBackend() {
   return { backend, sessions }
 }
 
+// Stock background-send tests exercise job plumbing, so the foreground-exit
+// fact-check stays off here; kb-foreground-exit.spec.ts owns its coverage.
 async function setup(jobs: boolean, config: ToolPty.Config = {}) {
   const base = await setupBase(jobs)
-  await base.ctx.plugin(ToolPty, config)
+  await base.ctx.plugin(ToolPty, { backgroundSendRequiresForegroundExit: false, ...config })
   return base
 }
 

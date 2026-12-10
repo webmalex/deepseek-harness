@@ -11,11 +11,13 @@ import z from '@deepseek-ai/schemastery'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { ContentBlock } from '@deepseek-ai/dsh-llm'
 import { brandString } from '@deepseek-ai/dsh-brand'
-import type { TerminalSendOperation, TerminalSendResult, TerminalSessionId as TerminalSessionIdType, TerminalSignal } from '@deepseek-ai/dsh-terminal'
+import type { TerminalSendOperation, TerminalSessionId as TerminalSessionIdType, TerminalSignal } from '@deepseek-ai/dsh-terminal'
 import type {} from '@deepseek-ai/dsh-jobs'
 import { defineTool, ToolArgsError, ToolContextUnavailableError } from '@deepseek-ai/dsh-tools'
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
-import { sendSource } from './background.ts'
+import { settleBackgroundSend, sendSource } from './background.ts'
+import { foregroundChildren } from './foreground-exit.ts'
+import type { ForegroundExitProbe } from './foreground-exit.ts'
 import { boundTerminalText, renderList, renderRead, renderSend, renderSpawn } from './render.ts'
 
 declare module '@deepseek-ai/dsh-jobs' {
@@ -33,6 +35,10 @@ export const inject = ['terminals', 'tools', 'systemPrompt', 'workingDirectory']
 export const DEFAULT_MAX_RESULT_BYTES = 256 * 1024
 /** Smallest cap that preserves registry-issued PTY and job ids in creation acknowledgements. */
 export const MIN_MAX_RESULT_BYTES = 64
+/** Default interval between foreground-exit polls of a background send. */
+export const DEFAULT_BACKGROUND_SEND_EXIT_POLL_MS = 1_000
+/** Smallest poll interval that still polls instead of spinning. */
+export const MIN_BACKGROUND_SEND_EXIT_POLL_MS = 1
 
 /** Model-facing terminal tool configuration. */
 export interface Config {
@@ -40,12 +46,27 @@ export interface Config {
   enableRunInBackground?: boolean
   /** Maximum UTF-8 bytes in one complete terminal or task-output result. */
   maxResultBytes?: number
+  /**
+   * kb/dsh:ptybg-fact-check — hold a background send at `running` until the
+   * terminal's foreground command provably exits, instead of completing on the
+   * backend's settle reason (`inferred_idle` proves a quiet command alive) (default true).
+   */
+  backgroundSendRequiresForegroundExit?: boolean
+  /** Interval between foreground-exit polls of a background send. */
+  backgroundSendExitPollMs?: number
 }
 
 /** Schemastery configuration for the terminal tool consumer. */
 export const Config: z<Config> = z.object({
   enableRunInBackground: z.boolean().default(true),
   maxResultBytes: z.number().step(1).min(MIN_MAX_RESULT_BYTES).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_MAX_RESULT_BYTES),
+  backgroundSendRequiresForegroundExit: z.boolean().default(true),
+  backgroundSendExitPollMs: z
+    .number()
+    .step(1)
+    .min(MIN_BACKGROUND_SEND_EXIT_POLL_MS)
+    .max(Number.MAX_SAFE_INTEGER)
+    .default(DEFAULT_BACKGROUND_SEND_EXIT_POLL_MS),
 })
 
 interface SpawnArgs {
@@ -144,18 +165,17 @@ function rawContentText(content: readonly ContentBlock[]): string | undefined {
   return block?.type === 'text' ? block.text : undefined
 }
 
-function sendDetail(result: TerminalSendResult): string {
-  return result.sessionStatus.kind === 'running'
-    ? `wait: ${result.waitReason}`
-    : `session exited: ${result.sessionStatus.exitCode ?? result.sessionStatus.signal ?? 'unknown'}`
-}
-
 /** Register all terminal tools and the minimal usage guidance. */
 export function apply(ctx: Context, config: Config = {}): void {
   const enableRunInBackground = config.enableRunInBackground ?? true
   const maxResultBytes = config.maxResultBytes ?? DEFAULT_MAX_RESULT_BYTES
   if (!Number.isSafeInteger(maxResultBytes) || maxResultBytes < MIN_MAX_RESULT_BYTES) {
     throw new Error(`tool-terminal: maxResultBytes must be a safe integer of at least ${MIN_MAX_RESULT_BYTES}`)
+  }
+  const backgroundSendRequiresForegroundExit = config.backgroundSendRequiresForegroundExit ?? true
+  const backgroundSendExitPollMs = config.backgroundSendExitPollMs ?? DEFAULT_BACKGROUND_SEND_EXIT_POLL_MS
+  if (!Number.isSafeInteger(backgroundSendExitPollMs) || backgroundSendExitPollMs < MIN_BACKGROUND_SEND_EXIT_POLL_MS) {
+    throw new Error(`tool-terminal: backgroundSendExitPollMs must be a safe integer of at least ${MIN_BACKGROUND_SEND_EXIT_POLL_MS}`)
   }
   const finalizeContent: NonNullable<ToolDefinition['finalizeContent']> = (_exec, result) => {
     const raw = rawContentText(result.content)
@@ -264,6 +284,19 @@ export function apply(ctx: Context, config: Config = {}): void {
         if (jobs === undefined) throw new ToolContextUnavailableError('background terminal sends require @deepseek-ai/dsh-jobs and @deepseek-ai/dsh-tool-jobs')
         let cancelRequested = false
         let operation: TerminalSendOperation | undefined
+        // kb/dsh:ptybg-fact-check — the settle reason of a background send is
+        // not a completion fact; the probe polls the shell's live children
+        // until the foreground exit is confirmed (undefined: disabled).
+        const exitProbe = backgroundSendRequiresForegroundExit
+          ? (): ForegroundExitProbe => ({
+            intervalMs: backgroundSendExitPollMs,
+            snapshot: () => {
+              const snap = ctx.terminals.list(owner).find(item => item.sessionId === id)
+              return snap !== undefined && snap.status.kind === 'running' ? { pid: snap.pid } : undefined
+            },
+            children: foregroundChildren,
+          })
+          : undefined
         const jobId = jobs.start({
           kind: 'pty-send',
           label: `${id}: ${args.text || '(input)'}`,
@@ -280,7 +313,7 @@ export function apply(ctx: Context, config: Config = {}): void {
                 started.cancel()
               },
               done: started.done.then(
-                result => ({ status: cancelRequested ? 'killed' as const : 'completed' as const, detail: sendDetail(result) }),
+                result => settleBackgroundSend(result, exitProbe?.(), () => cancelRequested),
                 (error: unknown) => ({ status: 'failed' as const, detail: String(error) }),
               ),
             }

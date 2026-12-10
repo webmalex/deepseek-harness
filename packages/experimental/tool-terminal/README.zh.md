@@ -56,12 +56,16 @@ kind: "package-reference"
 |---|---|---|
 | `enableRunInBackground` | `true` | 公开并接受 `run_in_background`；设为 `false` 时移除 schema 字段并拒绝该参数 |
 | `maxResultBytes` | `262144` | 每个完整终端结果的 UTF-8 上限（最小值 `64`）；在等待、会话、分页、截断与任务状态元数据全部加入后计算 |
+| `backgroundSendRequiresForegroundExit` | `true` | 后台发送保持在 `running`，直到终端的前台命令被证实退出，而不是按后端 settle 原因完成 |
+| `backgroundSendExitPollMs` | `1000` | 后台发送被保持期间前台退出轮询的间隔 |
 
 生成的[配置目录](../../../docs/config-catalog.zh.md#deepseek-aidsh-tool-terminal)与[工具目录](../../../docs/tool-catalog.zh.md#deepseek-aidsh-tool-terminal)是配置字段与 schema 的穷尽式真源。
 
 ### 后台发送
 
 `terminal_send(run_in_background: true)` 立即返回 job id，而不是等待。任务用 `job_output` 收集——它会等待并读取增量输出——用 `job_kill` 停止，后者向前台进程组投递真正的 `SIGINT`。缺少任务接口面时，后台模式会在写入输入之前失败。
+
+后端的 settle 原因不能证明命令已退出：安静的前台命令在仍然运行时就会以 `inferred_idle` settle。启用 `backgroundSendRequiresForegroundExit`（默认 `true`）时，除 `session_exit` 之外任何原因 settle 且会话仍在运行的后台发送都保持在 `running`，并按 `backgroundSendExitPollMs` 轮询，直到 shell 连续三次没有存活子进程——从未见过子进程时为十五次——或会话离开运行状态。完成时的 `job_output` detail 会注明被覆盖的 settle 原因；`job_kill` 仍会立即结束等待。
 
 ### 可观察结果与失败
 
@@ -86,6 +90,8 @@ kind: "package-reference"
 | 文件 | 职责 |
 |---|---|
 | [`src/index.ts`](src/index.ts) | 6 个工具定义、schema、指引章节、后台任务集成 |
+| [`src/background.ts`](src/background.ts) | 任务输出源，以及 settle 结果到任务结果的映射 |
+| [`src/foreground-exit.ts`](src/foreground-exit.ts) | 面向后台发送的基于 `pgrep` 的前台退出事实核查 |
 | [`src/render.ts`](src/render.ts) | 结果渲染与完整结果的 UTF-8 上限 |
 
 ### 结果上限
@@ -174,6 +180,7 @@ spawn 返回 id 与有界启动输出。发送与读取返回有界终端文本�
 
 - **没有 TUI 或按键序列接口面**——具名按键序列、全屏 TUI 交互、BEL、调整大小与自动启动均未出现在任何 schema 中。
 - **后台模式要求任务接口面**——`run_in_background` 同时需要 `@deepseek-ai/dsh-jobs` 及其面向模型的控制器（`@deepseek-ai/dsh-tool-jobs`）；缺少时会拒绝该参数。
+- **后台完成证据仅限 POSIX**——前台退出事实核查通过 `pgrep -P` 轮询；在 `pgrep` 不可用的平台上，被保持的后台发送没有证据来源，将保持 `running` 直到会话退出或任务被终止。
 
 <a id="dev-note"></a>
 ### 开发备注
