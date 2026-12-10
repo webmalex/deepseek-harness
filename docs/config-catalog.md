@@ -5061,13 +5061,6 @@ export interface Config {
    * nonzero tolerance always contains a readiness poll.
    */
   promptTailGraceMs?: number
-  /**
-   * kb/dsh: do not settle `inferred_idle` while a foreground process group other than the
-   * shell's owns the terminal. Silence alone is then evidence of a live quiet command
-   * (`sleep 60`), not of completion; the send keeps polling until the shell regains the
-   * foreground (`stdin_read`) or `timeoutMs` elapses. Off by default (upstream semantics).
-   */
-  idleRequiresShellForeground?: boolean
   /** Absolute bound for one send and the complete pwsh startup sequence. */
   timeoutMs?: number
   /** Grace before teardown escalates to `SIGKILL`. */
@@ -5771,7 +5764,7 @@ export interface Config {
 
 - `inject`: `tools` · `subagents` · `systemPrompt`
 - `refs`: [`AgentOptions`](subsystems/core.md)
-- `source`: [`packages/subagent/tool-subagent/src/index.ts:52`](../packages/subagent/tool-subagent/src/index.ts)
+- `source`: [`packages/subagent/tool-subagent/src/index.ts:49`](../packages/subagent/tool-subagent/src/index.ts)
 
 ```ts config-catalog
 /** Config: which registered provider this tool delegates to, plus child defaults. */
@@ -5795,19 +5788,6 @@ export interface Config extends PresetSelectionConfig {
    * enable model selection. Discovery is removed when this instance unloads.
    */
   modelDiscovery?: boolean
-  /**
-   * Remove the optional child `cwd` parameter, so every child starts in the
-   * caller's directory. Off (default), the model may request the child's
-   * initial working directory, absolute or relative to the calling agent's
-   * current directory; the child's workspace-write boundary, instruction
-   * chain, and skill discovery follow the requested directory.
-   */
-  childCwd?: boolean
-  /**
-   * Directories a requested child `cwd` must lie in: absolute paths or `~`/`~/…`.
-   * An omitted or empty list allows any directory the delegation seam accepts.
-   */
-  childCwdRoots?: string[]
   /**
    * Agent options applied to every child; omitted fields use child-loop defaults.
    */
@@ -6439,7 +6419,6 @@ These load from a `cordis.yml` entry with no `config:` block; they declare no co
 | `@deepseek-ai/dsh-client-ui-skill` | — | [`packages/client/ui-skill/src/index.ts`](../packages/client/ui-skill/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-slots` | — | [`packages/client/ui-slots/src/index.js`](../packages/client/ui-slots/src/index.js) |
 | `@deepseek-ai/dsh-client-ui-subagent` | — | [`packages/client/ui-subagent/src/index.ts`](../packages/client/ui-subagent/src/index.ts) |
-| `@deepseek-ai/dsh-client-ui-swarm-catalog` | — | [`packages/client/ui-swarm-catalog/src/index.ts`](../packages/client/ui-swarm-catalog/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-tool` | — | [`packages/client/ui-tool/src/index.ts`](../packages/client/ui-tool/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-user-questions` | — | [`packages/client/ui-user-questions/src/index.ts`](../packages/client/ui-user-questions/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-workflow-run` | — | [`packages/client/ui-workflow-run/src/index.ts`](../packages/client/ui-workflow-run/src/index.ts) |
