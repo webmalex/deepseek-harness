@@ -25,7 +25,7 @@ import type { DraftInitializationOptions } from '@deepseek-ai/dsh-client-ui-conv
 import type { RowToast } from './contract/slots.ts'
 import { pinOrderAccounts, pinOrderSource } from './pin-order.ts'
 import { RecentSessionViews } from './recent-views.ts'
-import type { WorkspaceViewStoreActions } from './stores.ts'
+import type { SessionGroupBy, UiWorkspaceViewStore } from './stores.ts'
 
 interface MainSelection {
   readonly sessionId?: SessionId
@@ -121,6 +121,16 @@ export interface UiWorkspace {
    */
   unpinSession(sessionId: SessionId): Promise<void>
   /**
+   * Switch the Sessions panel grouping mode synchronously.
+   * @param mode - grouping mode the panel renders from now on.
+   */
+  setGroupBy(mode: SessionGroupBy): void
+  /**
+   * Read the current Sessions panel grouping mode.
+   * @returns the mode the viewing store holds right now.
+   */
+  groupBy(): SessionGroupBy
+  /**
    * Archive every unarchived Session of one Workspace and clear the current
    * selection when it is among them. Archives nothing while any of them runs.
    * @param workspaceId - Workspace whose Sessions are archived.
@@ -196,7 +206,8 @@ class UiWorkspaceService extends Service implements UiWorkspace {
    * @param directoryPicker - the directory-picking Remote namespace.
    * @param workspaces - pure Workspace Controller.
    * @param sessions - pure Session Controller.
-   * @param view - the browser's viewing-store write set (one instance shared with its registration).
+   * @param view - the browser's viewing-store instance (one live instance shared with its
+   * registration): the write set the service drives plus the snapshot read for the grouping mode.
    * @param notify - show one notice through the Workspace notice channel.
    * @param recentViewLimit - Host-synced count of recently viewed Sessions needing no attention kept
    * besides the main-view Session; absent until a value arrives, and followed while it changes.
@@ -207,7 +218,7 @@ class UiWorkspaceService extends Service implements UiWorkspace {
     private readonly directoryPicker: ClientRemote['directoryPicker'],
     private readonly workspaces: IWorkspaces,
     private readonly sessions: ISessions,
-    private readonly view: Pick<WorkspaceViewStoreActions, 'pinSessionOrder' | 'placeForkOrder'>,
+    private readonly view: UiWorkspaceViewStore,
     private readonly notify: (toast: RowToast) => void,
     recentViewLimit: ObservableSnapshot<number | undefined>,
     private readonly openEditProject: (workspaceId: WorkspaceId) => void,
@@ -262,6 +273,14 @@ class UiWorkspaceService extends Service implements UiWorkspace {
   private mainFolder(workspace: WorkspaceView): string {
     const environment = this.workspaces.environments.getSnapshot().find(row => row.environmentId === workspace.defaultEnvironmentId)
     return environment?.resources[0]?.path ?? workspace.path
+  }
+
+  setGroupBy(mode: SessionGroupBy): void {
+    this.view.actions.setGroupBy(mode)
+  }
+
+  groupBy(): SessionGroupBy {
+    return this.view.getSnapshot().groupBy
   }
 
   /**
@@ -405,7 +424,7 @@ class UiWorkspaceService extends Service implements UiWorkspace {
   private placeFork(childId: SessionId, sourceId: SessionId): void {
     const { items, pinnedSessionIds, archivedSessionIds, phase } = this.workspaces.list.getSnapshot()
     if (this.lifetime.signal.aborted || phase !== 'ready') return
-    this.view.placeForkOrder(
+    this.view.actions.placeForkOrder(
       childId,
       sourceId,
       pinOrderAccounts(items, sourceId),
@@ -477,7 +496,7 @@ class UiWorkspaceService extends Service implements UiWorkspace {
   async pinSession(sessionId: SessionId): Promise<void> {
     await this.workspaces.pinSession(sessionId)
     const { items, pinnedSessionIds, archivedSessionIds } = this.workspaces.list.getSnapshot()
-    this.view.pinSessionOrder(
+    this.view.actions.pinSessionOrder(
       sessionId,
       pinOrderAccounts(items, sessionId),
       pinOrderSource(items, this.sessions.list.getSnapshot(), { pinnedSessionIds, archivedSessionIds }),
