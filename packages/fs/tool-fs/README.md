@@ -183,7 +183,7 @@ Read an existing file before overwriting it with write and prefer edit for targe
 ##### Edit guidance
 
 ```markdown
-Read a file before editing it unless you just created or edited it in this session.
+old_string must match the current file contents; a prior read is not required.
 ```
 
 #### Token effect
