@@ -47,6 +47,12 @@ const LEADING_HTTP_STATUS = /^[45]\d\d\b/
  * @returns the transport-level code the wording names, when it names one.
  */
 function transportCode(message: string): Extract<BuiltinLlmFailureCode, 'TIMEOUT' | 'TRANSPORT'> | undefined {
+  // HTTP 408 with no body: the Anthropic SDK renders it as `408 status code
+  // (no body)` — none of the words below, so without this branch the failure
+  // lands in the generic PI_AI_ERROR bucket and the turn dies with zero
+  // llm/retry. 408 is a request timeout by definition and is retryable;
+  // the status wording is matched so an address or id containing 408 is not.
+  if (/\b408 status code\b/.test(message)) return 'TIMEOUT'
   if (/\btime(?:d)?\s*out\b|timeout/i.test(message)) return 'TIMEOUT'
   // A stream truncated before the provider's terminal event: each pi-ai provider
   // throws its own wording when the wire closes mid-response without a terminal
