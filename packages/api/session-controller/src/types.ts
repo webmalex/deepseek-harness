@@ -274,6 +274,11 @@ export interface SessionPromptRequest {
   /** Non-whitespace text or attachments; an empty array continues an eligible failed idle Session. */
   readonly content: readonly PromptContentPart[]
   readonly clientTimeZone?: string
+  /**
+   * Durable origin tag from the submitting channel: `human` marks an owner-typed
+   * prompt, `automation` a programmatic one. Omission keeps upstream behavior.
+   */
+  readonly origin?: 'human' | 'automation'
 }
 
 /** Receipt after one prompt enters the target Agent inbox. */
@@ -323,13 +328,14 @@ export type SessionRequestId = Branded<'session-request-id'>
 declare module '@deepseek-ai/dsh-llm' {
   interface MessageSourceMap {
     /**
-     * Browser prompt correlation, optional Host-validated time zone, and the
-     * caller that submitted the prompt. `principal` is written only for a
-     * caller other than the owner, so an absent `principal` means the owner.
+     * Browser prompt correlation, optional Host-validated time zone, the
+     * submitting channel's origin tag, and the caller that submitted the
+     * prompt. `principal` is written only for a caller other than the owner,
+     * so an absent `principal` means the owner.
      */
-    'user-rpc': { kind: 'user'; rpcId: SessionRequestId; clientTimeZone?: string; principal?: Principal }
-    /** Empty retry user message with browser prompt correlation and caller metadata. */
-    'retry-rpc': { kind: 'retry'; rpcId: SessionRequestId; clientTimeZone?: string; principal?: Principal }
+    'user-rpc': { kind: 'user'; rpcId: SessionRequestId; clientTimeZone?: string; origin?: 'human' | 'automation'; principal?: Principal }
+    /** Empty retry user message with browser prompt correlation, origin tag, and caller metadata. */
+    'retry-rpc': { kind: 'retry'; rpcId: SessionRequestId; clientTimeZone?: string; origin?: 'human' | 'automation'; principal?: Principal }
   }
 }
 
