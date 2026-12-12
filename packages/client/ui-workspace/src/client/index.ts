@@ -168,7 +168,7 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     editProjectRequest.set(workspaceId)
   }
   const uiWorkspace = new UiWorkspaceService(
-    ctx, ctx.remote.directoryPicker, workspaces, sessions, viewInstance.actions, notify, config.recentViewLimit,
+    ctx, ctx.remote.directoryPicker, workspaces, sessions, viewInstance, notify, config.recentViewLimit,
     requestProjectEdit,
   )
   ctx.slots.provideRoot({
