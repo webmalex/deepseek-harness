@@ -312,7 +312,7 @@ function bench(options: BenchOptions = {}) {
     directoryPicker.remote,
     workspaces,
     sessions,
-    view.actions,
+    view,
     notify,
     createSnapshotStore<number | undefined>(10),
   )
@@ -326,6 +326,18 @@ function lastOpening(open: MockInstance<UiWorkspaceService['openWorkspace']>): P
 }
 
 describe('UiWorkspaceService', () => {
+  it('switches the viewing-store grouping mode synchronously through the public seam', () => {
+    const b = bench()
+    expect(b.view.getSnapshot().groupBy).toBe('workspace')
+    expect(b.uiWorkspace.groupBy()).toBe('workspace')
+    b.uiWorkspace.setGroupBy('flat')
+    expect(b.view.getSnapshot().groupBy).toBe('flat')
+    expect(b.uiWorkspace.groupBy()).toBe('flat')
+    b.uiWorkspace.setGroupBy('workspace-tree')
+    expect(b.uiWorkspace.groupBy()).toBe('workspace-tree')
+    expect(b.view.getSnapshot().groupBy).toBe('workspace-tree')
+  })
+
   it('prepares and selects the default Workspace after both startup baselines', async () => {
     const b = bench({ configureWorkspaces: (workspaces) => {
       workspaces.initializeDefault.mockImplementation(async () => {
@@ -491,7 +503,7 @@ describe('UiWorkspaceService', () => {
     const owner = runtime.ctx.isolate('uiWorkspace').isolate('uiSession')
     owner.provide('uiSession', { sessionStatus: b.status } as never)
     const uiWorkspace = new UiWorkspaceService(
-      owner, b.directoryPicker.remote, b.workspaces, sessions, b.view.actions, b.notify,
+      owner, b.directoryPicker.remote, b.workspaces, sessions, b.view, b.notify,
       createSnapshotStore<number | undefined>(10),
     )
     uiWorkspace.openSession(sid('a'))

@@ -150,3 +150,15 @@ export function createWorkspaceViewStore(): EngineStoreHandle<WorkspaceViewState
 
 /** The bound write set of one viewing-store instance (what the UiWorkspace service drives). */
 export type WorkspaceViewStoreActions = ReturnType<ReturnType<typeof createWorkspaceViewStore>['create']>['actions']
+
+/** One live viewing-store instance: the write set plus the snapshot read. */
+export type WorkspaceViewStoreInstance = ReturnType<ReturnType<typeof createWorkspaceViewStore>['create']>
+
+/**
+ * The viewing-store face the UiWorkspace service consumes: the grouping
+ * write/read plus the saved-order writes, on one live instance shared with
+ * the browser registration.
+ */
+export type UiWorkspaceViewStore = Pick<WorkspaceViewStoreInstance, 'getSnapshot'> & {
+  actions: Pick<WorkspaceViewStoreActions, 'pinSessionOrder' | 'placeForkOrder' | 'setGroupBy'>
+}
