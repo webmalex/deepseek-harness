@@ -19,6 +19,9 @@ pnpm run test:snapshot     # control replay, read-only; must pass before push
 - Commit only semantic diffs. Refresh rewrites pass-through scenario files with volatile timestamp fields (`"time"`, `"time0"`); normalize those fields when reviewing and leave pure timestamp churn uncommitted.
 - The run takes minutes with the build and is a deliberate step, not a per-push gate; no hook automates it.
 - Isolated fork work that cannot alter model input — own `kb-*` tests, docs, client UI — needs no re-shoot.
+- After a rebase onto a new release the regenerated commit is dropped and recreated by `make fork_regen` (kb/dsh): it runs this procedure together with the persistence, catalog and translation-pairing generators and ends with the control replay.
+- Refresh order trap: a scenario whose header is reconstructed from another owner (for example `host-named-context` from `list-host`) is verified before its owner is re-shot, so the first refresh exits 1 after writing the expected files. The exit code is not the verdict; the control replay is.
+- Timestamp noise is not semantic: writer transcripts that differ only in `time`, `time0`, `childCreatedAt`, `durationMs` or the `dt` arrays are returned to their committed bytes (`fork_regen` does it); commit only diffs a fork topic explains.
 
 ## pwsh sidecar trap
 

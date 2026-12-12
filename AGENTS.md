@@ -132,5 +132,6 @@ Docs accompany every code change: update affected README and JSDoc contracts tog
 
 This fork carries local deltas on upstream; keep each one reviewable at rebase.
 
-- **Snapshot re-shoot:** a change to a system prompt or tool schema that reaches model input re-shoots the affected recorded-session snapshots in the same change, and a rebase onto a new upstream release re-shoots before push. Procedure, timestamp normalization, and the pwsh sidecar trap: [fork-snapshot-reshoot](.agents/skills/fork-snapshot-reshoot/SKILL.md).
+- **One commit per topic, no merges:** each commit carries a `fork: <card>` trailer (owner card in kb/dsh); the trailing `chore(fork): regenerated artifacts` commit is recreated by `make fork_regen` (kb/dsh) after every rebase, together with the snapshot re-shoot. Checklist: `runbooks/fork-sync-cutover.md` there.
+- A model-input change re-shoots its snapshots in the same change; procedure and traps: [fork-snapshot-reshoot](.agents/skills/fork-snapshot-reshoot/SKILL.md).
 - **Fork-owned tests** live in `kb-*`-prefixed files, outside upstream specs, so rebase conflicts stay off upstream files.
