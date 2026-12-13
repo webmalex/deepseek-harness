@@ -863,6 +863,7 @@ describe('prompt and cancel errors', () => {
         delivery: 'queue',
         content: [{ type: 'text', text: '继续' }],
         clientTimeZone: TIME_ZONE,
+        origin: 'human',
       },
       {
         requestId: expect.any(String) as unknown as string,
@@ -870,6 +871,7 @@ describe('prompt and cancel errors', () => {
         delivery: 'steer',
         content: [{ type: 'text', text: '现在处理' }],
         clientTimeZone: TIME_ZONE,
+        origin: 'human',
       },
     ])
     // Positional parameters cross the wire as positional args.
@@ -911,6 +913,7 @@ describe('prompt and cancel errors', () => {
         delivery: 'queue',
         content,
         clientTimeZone: TIME_ZONE,
+        origin: 'human',
       },
     ])
     expect(session.getSnapshot().promptError).toBeNull()

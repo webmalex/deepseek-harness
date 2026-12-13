@@ -921,6 +921,7 @@ describe('subagent catalogs', () => {
         delivery: 'queue',
         content: [{ type: 'text', text: 'continue' }],
         clientTimeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
+        origin: 'human',
       },
     ])
     expect(mock.log.requests('session/page')).toEqual([])

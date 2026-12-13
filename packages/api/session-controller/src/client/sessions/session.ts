@@ -280,6 +280,10 @@ export class Session implements SessionFace {
     const firstPrompt = this.blankBit && !this.firstPromptPendingTurn
     if (firstPrompt) this.firstPromptPendingTurn = true
     let result: RemoteResult<{ accepted: true }>
+    // Fork (kb/dsh `fork-origin-tag-coverage`): the composer is the owner at
+    // the keyboard, so every prompt it submits — including an empty retry —
+    // carries the explicit `human` channel tag instead of leaving the journal
+    // to the clientTimeZone heuristic.
     if (this.address === undefined) {
       const clientTimeZone = resolvedClientTimeZone()
       result = await this.remote.session.prompt({
@@ -288,6 +292,7 @@ export class Session implements SessionFace {
         mode,
         content,
         clientTimeZone,
+        origin: 'human',
       }, signal)
     } else if (content.some(part => part.type === 'file')) {
       result = {
@@ -308,6 +313,7 @@ export class Session implements SessionFace {
         delivery: mode,
         content: routedContent,
         clientTimeZone: resolvedClientTimeZone(),
+        origin: 'human',
       }, signal)
       result = routed.ok ? { ok: true, value: { accepted: true } } : routed
     }
