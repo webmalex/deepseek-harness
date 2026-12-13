@@ -89,6 +89,11 @@ export interface SubagentPromptRequest {
   readonly content: readonly PromptContentPart[]
   /** Optional browser zone sampled for this exact human prompt. */
   readonly clientTimeZone?: string
+  /**
+   * Durable origin tag from the submitting channel: `human` marks an owner-typed
+   * follow-up, `automation` a programmatic one. Omission keeps upstream behavior.
+   */
+  readonly origin?: 'human' | 'automation'
 }
 
 /** Inbox identity returned once the continuation accepts one human message. */

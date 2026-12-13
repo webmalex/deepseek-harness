@@ -181,6 +181,7 @@ interface BrowserPromptSource {
   readonly kind: 'user'
   readonly rpcId: SubagentPromptRequestId
   readonly clientTimeZone?: string
+  readonly origin?: 'human' | 'automation'
   /** Caller that submitted this follow-up, written only when it is not the owner; absent means the owner. */
   readonly principal?: Principal
 }
@@ -477,7 +478,7 @@ export class SubagentRuntime extends TypertRemoteService {
    * before delivery, and the child's model must accept image input.
    * Cold resume at capacity rejects with `subagent/delivery-unavailable`.
    * Access is checked on the target Session before attachment admission or restoration.
-   * @param request - target id, delivery, minted identity, content, and optional browser zone.
+   * @param request - target id, delivery, minted identity, content, and optional browser zone and origin tag.
    * @param signal - carrier cancellation, owning the call until inbox acceptance.
    * @returns the accepted message's inbox identity.
    * @throws {RemoteError} `gateway/bad-request`, `subagent/attachment-invalid`,
@@ -487,7 +488,7 @@ export class SubagentRuntime extends TypertRemoteService {
    */
   @Remote({ name: 'prompt', resources: { session: request => request.childSessionId } })
   async prompt(request: SubagentPromptRequest, signal: AbortSignal): Promise<SubagentPromptReceipt> {
-    const { childSessionId, clientTimeZone, delivery } = request
+    const { childSessionId, clientTimeZone, delivery, origin } = request
     validateControlRequest('subagent.prompt', request)
     const canonicalTimeZone = clientTimeZone === undefined
       ? undefined
@@ -504,6 +505,7 @@ export class SubagentRuntime extends TypertRemoteService {
       kind: 'user',
       rpcId: request.requestId,
       ...(canonicalTimeZone === undefined ? {} : { clientTimeZone: canonicalTimeZone }),
+      ...(origin === undefined ? {} : { origin }),
       ...(principal === undefined ? {} : { principal }),
     }
     try {
