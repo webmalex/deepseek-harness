@@ -296,6 +296,52 @@ describe('Cordis tree inspection', () => {
     expect(listener).toHaveBeenCalledTimes(2)
   })
 
+  // fork: fork-inspector-publish-shield (kb/dsh) — a throwing publication must
+  // degrade the observation, never escape the microtask and kill the process.
+  it('degrades once when a queued publication throws, and stays silent afterwards', async () => {
+    const root = new Context()
+    const warn = vi.spyOn(root.logger, 'warn').mockImplementation(() => {})
+    const cause = new Error('Cordis root exceeds the source-frame byte limit')
+    let throwNow = false
+    const listener = vi.fn(() => {
+      if (throwNow) throw cause
+    })
+    const dispose = observeCordisTree(root, listener, { maxNodes: 100, maxBytes: 64 * 1_024 })
+    expect(listener).toHaveBeenCalledTimes(1)
+    expect(warn).not.toHaveBeenCalled()
+
+    throwNow = true
+    root.emit('internal/plugin', root.fiber)
+    await Promise.resolve()
+    expect(listener).toHaveBeenCalledTimes(2)
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('cordis tree publication degraded'), cause)
+
+    root.emit('internal/plugin', root.fiber)
+    root.emit('internal/status', root.fiber, root.fiber.state)
+    await Promise.resolve()
+    expect(listener).toHaveBeenCalledTimes(2)
+    expect(warn).toHaveBeenCalledTimes(1)
+    dispose()
+    dispose()
+  })
+
+  it('degrades when the first synchronous publication throws, keeping the disposer safe', async () => {
+    const root = new Context()
+    const warn = vi.spyOn(root.logger, 'warn').mockImplementation(() => {})
+    const listener = vi.fn(() => {
+      throw new Error('maxNodes cannot retain the root Context')
+    })
+    expect(() => observeCordisTree(root, listener, { maxNodes: 100, maxBytes: 64 * 1_024 })).not.toThrow()
+    expect(listener).toHaveBeenCalledTimes(1)
+    expect(warn).toHaveBeenCalledTimes(1)
+
+    root.emit('internal/plugin', root.fiber)
+    await Promise.resolve()
+    expect(listener).toHaveBeenCalledTimes(1)
+    expect(warn).toHaveBeenCalledTimes(1)
+  })
+
   it('ignores disposed Fibers and non-Context listener owners while unwrapping Cordis shadows', async () => {
     const root = new Context()
     const fiber = root.plugin({ name: 'temporarily-disposed', apply() {} })
